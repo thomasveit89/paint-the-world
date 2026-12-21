@@ -198,4 +198,10 @@ addEventListener('resize', () => {
 
 tally()
 map.overview(stage.getBoundingClientRect(), last, true)
+
+// Opening animation, once per visit. Any touch or key skips straight to the game.
+const newcomer = !painted.size && !best()
+const taste = 'br ca za ng eg fr se tr in au jp us ar ke'.split(' ')
+map.open(stage.getBoundingClientRect(), (newcomer ? taste : [...painted]).map(c => byCode.get(c)!), newcomer, () => { delete document.body.dataset.intro })
+for (const type of ['pointerdown', 'keydown', 'wheel', 'resize']) addEventListener(type, map.skipIntro, { capture: true, passive: true })
 for (const code of painted) void map.prepare(code)
