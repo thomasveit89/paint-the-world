@@ -36,29 +36,36 @@ header { display: flex; align-items: center; gap: 12px; min-height: 48px; }
 #tally.hurt #bar { animation: hurt .6s; }
 @keyframes hurt { from { background: var(--wrong); } }
 
-#stage { flex: 1; min-height: 0; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 28px; }
+#stage { flex: 1; min-height: 0; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 32px; }
 #name {
   max-width: 100%; padding: 8px 22px; border-radius: 26px; background: var(--light); text-align: center;
   font-size: clamp(22px, 6.4vw, 32px); font-weight: 800; line-height: 1.15; opacity: 0; text-wrap: balance; transition: opacity .2s;
 }
 #name.on { opacity: 1; }
 
-/* The calm ground every control sits on. The map never runs behind text. */
+/* Frosted glass: the map carries on underneath, blurred enough that text and flags stay clear. */
 .sheet { position: relative; isolation: isolate; width: 100%; margin: 0 auto; }
-.sheet::before { content: ''; position: absolute; z-index: -1; inset: -16px -100vw -100px; background: var(--sheet); }
+.sheet::before {
+  content: ''; position: absolute; z-index: -1; top: -18px; bottom: -100px; left: calc(50% - 50vw); width: 100vw;
+  border-radius: 30px 30px 0 0; background: rgb(212 232 239 / .7); /* the sea, frosted */
+  -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2);
+}
+@media (prefers-reduced-transparency: reduce) { .sheet::before { background: var(--sea); } }
 #home, #result { display: grid; gap: 12px; max-width: 460px; text-align: center; padding-top: 8px; }
 h1, #score { font-size: clamp(34px, 10vw, 46px); font-weight: 800; line-height: 1.05; letter-spacing: -.025em; }
 #count, #best { margin-bottom: 8px; }
 #modes { display: grid; gap: 12px; }
 .main, #rush { min-height: 76px; border-radius: 38px; font-size: 27px; font-weight: 800; }
 .main { background: var(--ink); color: var(--light); }
-#rush { background: var(--light); }
+#rush { background: var(--light); display: flex; align-items: center; justify-content: center; gap: 12px; }
+#record { padding: 3px 13px; border-radius: 16px; background: var(--sheet); font-size: 17px; }
+#record:empty { display: none; }
 .quiet { min-height: 44px; justify-self: center; padding: 0 20px; border-radius: 22px; font-size: 17px; }
 #reset.sure { background: var(--wrong); color: #fff; }
 /* Catches taps meant for a flag when time runs out. */
 #result.settling button { pointer-events: none; opacity: .4; }
 
-#flags { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; width: min(100%, 58svh); padding: 4px 0 6px; }
+#flags { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: min(86%, 50svh); padding: 2px 0 4px; }
 .flag { position: relative; aspect-ratio: 4 / 3; border-radius: 18px; overflow: hidden; transition: opacity .3s, transform .3s; }
 /* Slightly oversized and clipped by the button, so rounding never leaves a gap at the edge. */
 .flag img { position: absolute; inset: -1px; width: calc(100% + 2px); height: calc(100% + 2px); max-width: none; pointer-events: none; object-fit: cover; }
@@ -78,9 +85,10 @@ h1, #score { font-size: clamp(34px, 10vw, 46px); font-weight: 800; line-height: 
 /* Phone held sideways: map left, sheet right. */
 @media (orientation: landscape) and (max-height: 500px) {
   main { display: grid; grid-template: auto 1fr / 1fr auto; column-gap: 32px; }
-  .sheet { grid-area: 1 / 2 / 3 / 3; align-self: center; width: 40vw; }
-  .sheet::before { inset: -100vh -100vw -100vh -16px; }
-  #flags { width: min(46vw, 104svh); }
+  .sheet { grid-area: 1 / 2 / 3 / 3; align-self: center; --w: 40vw; width: var(--w); }
+  /* Sized to the screen exactly: browsers skip blurring parts of an oversized panel. */
+  .sheet::before { position: fixed; inset: 0 0 0 auto; width: calc(var(--w) + 18px + max(var(--pad), env(safe-area-inset-right))); border-radius: 30px 0 0 30px; }
+  #flags { --w: min(46vw, 104svh); width: var(--w); }
   .main, #rush { min-height: 58px; font-size: 22px; }
   h1, #score { font-size: 32px; }
 }

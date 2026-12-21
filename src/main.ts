@@ -28,6 +28,7 @@ function tally() {
   $('#count').textContent = n === total ? 'You painted the whole world!' : n ? `${n} of ${total} countries painted` : `${total} countries to paint`
   play.textContent = n && n < total ? 'Keep painting' : 'Play'
   play.hidden = n === total
+  $('#record').textContent = best() ? `Best ${best()}` : ''
   reset.hidden = !n
   sure(false)
 }
