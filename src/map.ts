@@ -1,13 +1,13 @@
 import { countries, rest, loadFlag, type Country } from './data'
 import { board, rush } from './quiz'
 
-const C = { land: '#d6dbe3', rest: '#a6caee', ink: '#2b3d6b', sun: '#ffd02e' }
+const C = { sea: '#d4e8ef', land: '#b3c6b7', rest: '#c6d9d6', sun: '#f5b43c' }
 const map = document.querySelector<HTMLCanvasElement>('#map')!
 const fx = document.querySelector<HTMLCanvasElement>('#fx')!
 const g = map.getContext('2d')!, f = fx.getContext('2d')!
 export const calm = matchMedia('(prefers-reduced-motion: reduce)')
 
-const WORLD = { w: 1000, h: 445 }
+const WORLD = { w: 1000, h: 470 }
 // x, y: map point shown at screen point ax, ay. k: screen px per map unit.
 type Cam = { x: number; y: number; k: number; ax: number; ay: number }
 let cam: Cam = { x: 500, y: 200, k: 1, ax: 0, ay: 0 }
@@ -15,7 +15,7 @@ let W = 0, H = 0, D = 1
 let dirty = true
 let flight: { from: Cam; to: Cam; t0: number; ms: number; hump: number } | null = null
 let target: Country | null = null
-let reveal: { c: Country; t0: number } | null = null
+let reveals: Reveal[] = []
 let bits: { x: number; y: number; vx: number; vy: number; r: number; color: string; t0: number }[] = []
 
 const ready = new Map<string, HTMLCanvasElement>()
@@ -27,7 +27,9 @@ export async function prepare(code: string) {
   const c = document.createElement('canvas')
   c.width = 400; c.height = 300
   const x = c.getContext('2d')!
-  x.fillStyle = '#fff'; x.fillRect(0, 0, 400, 300); x.drawImage(img, 0, 0, 400, 300)
+  x.fillStyle = '#fff'; x.fillRect(0, 0, 400, 300)
+  x.globalAlpha = .92 // a touch of paper shows through, like pigment
+  x.drawImage(img, 0, 0, 400, 300)
   ready.set(code, c)
   dirty = true
 }
@@ -37,6 +39,8 @@ const spot = (c: Country) => {
   const { b, c: mid } = c.shapes[0]
   return tiny(c) ? mid : [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]
 }
+const gap = () => Math.min(2, .35 + cam.k / 7)
+const drying = (c: Country) => reveals.some(r => r.c === c)
 const badge = () => Math.max(2.5, Math.min(13, cam.k * 2.1))
 const sx = (x: number) => (x - cam.x) * cam.k + cam.ax
 const sy = (y: number) => (y - cam.y) * cam.k + cam.ay
@@ -71,7 +75,7 @@ function flagBadge(ctx: CanvasRenderingContext2D, c: Country, r: number) {
     ctx.drawImage(flag, sx(x) - r * 4 / 3, sy(y) - r, r * 8 / 3, r * 2)
     ctx.restore()
   }
-  ctx.lineWidth = Math.min(2, r / 3); ctx.strokeStyle = C.ink; ctx.stroke()
+  ctx.lineWidth = Math.min(2, r / 3); ctx.strokeStyle = C.sea; ctx.stroke()
 }
 
 function drawMap() {
@@ -79,66 +83,112 @@ function drawMap() {
   world(g)
   g.lineJoin = 'round'
   g.fillStyle = C.rest; g.fill(rest)
-  g.strokeStyle = C.ink; g.lineWidth = px(Math.min(1.4, .5 + cam.k / 8))
+  // Borders are gaps of sea, not lines.
+  g.strokeStyle = C.sea; g.lineWidth = px(gap())
   for (const c of countries) {
     if (!c.shapes.some(s => visible(s.b))) continue
-    if (board.has(c.code) && reveal?.c !== c) flagShapes(g, c)
+    if (board.has(c.code) && !drying(c)) flagShapes(g, c)
     else { g.fillStyle = C.land; for (const s of c.shapes) g.fill(s.path) }
     for (const s of c.shapes) g.stroke(s.path)
   }
   screen(g)
   const r = badge()
   for (const c of countries) if (tiny(c)) {
-    if (board.has(c.code) && reveal?.c !== c) flagBadge(g, c, r)
+    if (board.has(c.code) && !drying(c)) flagBadge(g, c, r)
     else {
       const [x, y] = spot(c)
       g.beginPath(); g.arc(sx(x), sy(y), r * .45, 0, 7)
-      g.fillStyle = C.land; g.fill(); g.lineWidth = Math.min(1.5, r / 4); g.strokeStyle = C.ink; g.stroke()
+      g.fillStyle = C.land; g.fill(); g.lineWidth = Math.min(2, r / 3); g.strokeStyle = C.sea; g.stroke()
     }
   }
+}
+
+/** Drops of paint: where each lands, how big it grows, when it starts and how its edge wobbles. */
+type Drop = { x: number; y: number; r: number; late: number; wob: number[] }
+type Reveal = { c: Country; t0: number; ms: number; drops: Drop[] }
+let settled = false
+
+function pour(c: Country): Drop[] {
+  const [x, y] = spot(c), [x0, y0, x1, y1] = c.shapes[0].b, w = x1 - x0, h = y1 - y0
+  const wob = () => Array.from({ length: 4 }, () => Math.random() * 7)
+  const drops: Drop[] = [{ x, y, r: Math.hypot(w, h) * .62, late: 0, wob: wob() }]
+  for (let i = 0; i < 6; i++) drops.push({
+    x: x0 + w * (.12 + Math.random() * .76), y: y0 + h * (.12 + Math.random() * .76),
+    r: Math.hypot(w, h) * (.2 + Math.random() * .2), late: .08 + Math.random() * .3, wob: wob(),
+  })
+  // Far-off parts (Alaska, French Guiana) get a drop of their own.
+  for (const s of c.shapes.slice(1)) drops.push({
+    x: (s.b[0] + s.b[2]) / 2, y: (s.b[1] + s.b[3]) / 2, r: Math.hypot(s.b[2] - s.b[0], s.b[3] - s.b[1]) * .7 + .5, late: .15, wob: wob(),
+  })
+  return drops
+}
+/** Paint soaking in: a solid heart with two thinner washes running ahead of it. */
+function wet({ c, t0, ms, drops }: Reveal, now: number) {
+  const t = Math.min(1, Math.max(0, (now - t0) / ms))
+  if (tiny(c)) return flagBadge(f, c, Math.max(1, badge() * (1 - (1 - t) ** 3)))
+  world(f)
+  f.fillStyle = C.sun
+  for (const s of c.shapes) f.fill(s.path)
+  for (const [ahead, alpha] of [[1.22, .3], [1.1, .5], [1, 1]]) {
+    f.save()
+    f.beginPath()
+    for (const d of drops) {
+      const u = Math.min(1, Math.max(0, (t - d.late) / (1 - d.late)))
+      if (!u) continue
+      const r = d.r * (1 - (1 - u) ** 1.9) * ahead * 100
+      for (let i = 0; i <= 40; i++) {
+        const a = i / 40 * Math.PI * 2
+        const edge = 1 + .09 * Math.sin(3 * a + d.wob[0]) + .06 * Math.sin(5 * a + d.wob[1]) + .035 * Math.sin(9 * a + d.wob[2]) + .02 * Math.sin(14 * a + d.wob[3])
+        const x = d.x * 100 + Math.cos(a) * r * edge, y = d.y * 100 + Math.sin(a) * r * edge
+        if (i) f.lineTo(x, y); else f.moveTo(x, y)
+      }
+      f.closePath()
+    }
+    f.clip()
+    f.globalAlpha = alpha + (1 - alpha) * t ** 4
+    flagShapes(f, c)
+    f.restore()
+  }
+  // Dries into the map: the last stretch fades to the full flag, so no corner pops.
+  if (t > .7) { f.globalAlpha = (t - .7) / .3; flagShapes(f, c); f.globalAlpha = 1 }
+  f.strokeStyle = C.sea; f.lineWidth = px(gap()); f.lineJoin = 'round'
+  for (const s of c.shapes) f.stroke(s.path)
 }
 
 function drawFx(now: number) {
   screen(f); f.clearRect(0, 0, W, H)
   if (target) {
-    const beat = calm.matches ? .5 : (Math.sin(now / 190) + 1) / 2
+    // Slow, like breathing.
+    const beat = calm.matches ? .5 : (Math.sin(now / 420) + 1) / 2
+    f.strokeStyle = C.sun
     if (tiny(target)) {
       const [x, y] = spot(target)
-      f.beginPath(); f.arc(sx(x), sy(y), badge() * .6, 0, 7); f.fillStyle = C.sun; f.fill()
-      f.lineWidth = 2; f.strokeStyle = C.ink; f.stroke()
-      f.beginPath(); f.arc(sx(x), sy(y), 20 + beat * 9, 0, 7); f.lineWidth = 5; f.strokeStyle = C.sun; f.stroke()
+      f.beginPath(); f.arc(sx(x), sy(y), 20 + beat * 7, 0, 7)
+      f.globalAlpha = .4; f.fillStyle = C.sun; f.fill(); f.globalAlpha = 1
+      f.beginPath(); f.arc(sx(x), sy(y), 8, 0, 7); f.fill()
+      f.lineWidth = 2; f.strokeStyle = C.sea; f.stroke()
     } else {
       world(f); f.lineJoin = 'round'
-      f.strokeStyle = C.sun; f.lineWidth = px(5 + beat * 9)
-      for (const s of target.shapes) f.stroke(s.path)
-      f.fillStyle = C.sun; f.strokeStyle = C.ink; f.lineWidth = px(1.5)
-      for (const s of target.shapes) { f.fill(s.path); f.stroke(s.path) }
+      f.globalAlpha = .4; f.lineWidth = px(8 + beat * 10)
+      f.beginPath(); for (const s of target.shapes) f.stroke(s.path)
+      f.globalAlpha = 1; f.fillStyle = C.sun
+      for (const s of target.shapes) f.fill(s.path)
     }
   }
-  if (reveal) {
-    const { c } = reveal, t = calm.matches ? 1 : Math.min(1, (now - reveal.t0) / 420), e = 1 - (1 - t) ** 3
-    const [x, y] = spot(c)
-    if (tiny(c)) flagBadge(f, c, Math.max(1, badge() * (e + Math.sin(e * Math.PI) * .9)))
-    else {
-      world(f); f.lineJoin = 'round'
-      f.fillStyle = C.sun; for (const s of c.shapes) f.fill(s.path)
-      f.save()
-      const reach = Math.max(...c.shapes.flatMap(s => [Math.hypot(s.b[0] - x, s.b[1] - y), Math.hypot(s.b[2] - x, s.b[3] - y), Math.hypot(s.b[0] - x, s.b[3] - y), Math.hypot(s.b[2] - x, s.b[1] - y)]).filter(n => n < 400))
-      if (t < 1) { f.beginPath(); f.arc(x * 100, y * 100, Math.max(1, e * reach * 100), 0, 7); f.clip() }
-      flagShapes(f, c)
-      f.restore()
-      f.strokeStyle = C.ink; f.lineWidth = px(1.5); for (const s of c.shapes) f.stroke(s.path)
-    }
-    if (t === 1) { reveal = null; dirty = true }
+  for (const r of reveals) wet(r, now)
+  if (reveals.some(r => now - r.t0 >= r.ms)) {
+    reveals = reveals.filter(r => now - r.t0 < r.ms)
+    settled = true
   }
   if (bits.length) {
     screen(f)
-    bits = bits.filter(b => now - b.t0 < 2200)
+    bits = bits.filter(b => now - b.t0 < 2600)
     for (const b of bits) {
       const t = Math.max(0, now - b.t0) / 1000
       f.save()
-      f.translate(b.x + b.vx * t, b.y + b.vy * t + 620 * t * t); f.rotate(t * b.vx / 40)
-      f.fillStyle = b.color; f.fillRect(-b.r, -b.r * .65, b.r * 2, b.r * 1.3)
+      f.globalAlpha = Math.max(0, 1 - t / 2.6)
+      f.beginPath(); f.arc(b.x + b.vx * t, b.y + b.vy * t + 230 * t * t, b.r, 0, 7)
+      f.fillStyle = b.color; f.fill()
       f.restore()
     }
   }
@@ -156,12 +206,11 @@ function frame(now: number) {
     if (t === 1) flight = null
     dirty = true
   }
-  const active = !!(target || reveal || bits.length)
-  const wasRevealing = reveal
+  const active = !!(target || reveals.length || bits.length)
   if (active || fxOn) drawFx(now)
   if (dirty) { dirty = false; drawMap() }
   // Hand the finished country from the effects layer to the map without a gap.
-  if (wasRevealing && !reveal) drawMap()
+  if (settled) { settled = false; drawMap() }
   fxOn = active
 }
 
@@ -180,12 +229,14 @@ export function focus(c: Country, area: DOMRect) {
   fly({ x, y, k: Math.max(k, W / WORLD.w), ax: area.x + area.width / 2, ay: area.y + area.height / 2 })
 }
 export function overview(area: DOMRect, at?: Country, instant = false) {
-  const fit = Math.min(W / WORLD.w, area.height / WORLD.h)
+  // The free part of the screen, including the margins beside it.
+  const width = area.width + 2 * area.x, ax = area.x + area.width / 2
+  const fit = Math.min(width / WORLD.w, area.height / WORLD.h)
   // On a narrow screen the whole world is a thin strip, so start closer and let people drag.
   const k = W < H ? Math.max(fit, Math.min(area.height / WORLD.h, fit * 2.6)) : fit
-  const half = W / 2 / k
+  const half = width / 2 / k
   const x = half >= 500 ? 500 : Math.min(1000 - half, Math.max(half, at ? spot(at)[0] : 500))
-  fly({ x, y: WORLD.h / 2, k, ax: W / 2, ay: area.y + area.height / 2 }, instant)
+  fly({ x, y: WORLD.h / 2, k, ax, ay: area.y + area.height / 2 }, instant)
 }
 /** Frames everything painted on the current board. */
 export function gather(list: Country[], area: DOMRect) {
@@ -196,19 +247,20 @@ export function gather(list: Country[], area: DOMRect) {
   fly({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, k, ax: area.x + area.width / 2, ay: area.y + area.height / 2 })
 }
 /** Forgets any half-finished animation when the board changes. */
-export function clear() { target = null; reveal = null; bits = []; dirty = true }
+export function clear() { target = null; reveals = []; bits = []; dirty = true }
 export const setTarget = (c: Country | null) => { target = c }
 export async function paint(c: Country) {
   await prepare(c.code)
   if (!board.has(c.code)) return // the game ended while the flag was loading
   if (target === c) target = null
-  reveal = { c, t0: performance.now() }
+  if (!calm.matches) reveals.push({ c, t0: performance.now(), ms: rush ? 650 : 1050, drops: pour(c) })
   dirty = true
 }
+/** A few slow drops of paint for the big moments. */
 export function confetti() {
   if (calm.matches) return
-  const colors = [C.sun, '#ff5a4f', '#fff', '#28c08a', '#ff9ed2'], t0 = performance.now()
-  bits = Array.from({ length: 130 }, (_, i) => ({ x: W / 2, y: H * .45, vx: (Math.random() - .5) * W * 1.5, vy: -200 - Math.random() * 650, r: 5 + Math.random() * 6, color: colors[i % 5], t0 }))
+  const colors = [C.sun, '#c9604a', '#f2f9fb', '#5f9c8b', '#4d7fa3'], t0 = performance.now()
+  bits = Array.from({ length: 46 }, (_, i) => ({ x: W / 2, y: H * .4, vx: (Math.random() - .5) * W * .9, vy: -120 - Math.random() * 300, r: 4 + Math.random() * 11, color: colors[i % 5], t0 }))
 }
 export const redraw = () => { dirty = true }
 

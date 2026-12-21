@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Paint the World</title>
 <meta name="description" content="A quick flag game. A country lights up, you tap its flag, and it stays painted.">
-<meta name="theme-color" content="#86b6e8">
+<meta name="theme-color" content="#d4e8ef">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="manifest" href="/manifest.webmanifest">
@@ -16,28 +16,28 @@
 
 <main>
   <header>
-    <h1>Paint the World</h1>
-    <button id="mute" aria-label="Sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="box" d="M4 9.5h3.5L12 5.5v13l-4.500-4H4z"/><path class="on" d="M15.500 9q2.500 3 0 6M18.500 6.500q4.500 5.500 0 11"/><path class="off" d="M16 9.500l5 5M21 9.500l-5 5"/></svg></button>
     <button id="quit" aria-label="Back to the map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
-    <p id="tally"><b></b><span id="bar"><i></i></span></p>
+    <p id="tally"><span id="bar"><i></i></span><b></b></p>
+    <button id="mute" aria-label="Sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="box" d="M4 9.5h3.5L12 5.5v13l-4.500-4H4z"/><path class="on" d="M15.500 9q2.500 3 0 6M18.500 6.500q4.500 5.500 0 11"/><path class="off" d="M16 9.500l5 5M21 9.500l-5 5"/></svg></button>
   </header>
 
   <div id="stage"><p id="name" role="status"></p></div>
 
-  <section id="home">
+  <section id="home" class="sheet">
+    <h1>Paint the World</h1>
     <p id="count"></p>
-    <div id="modes"><button id="play">Play</button><button id="rush">60s Rush</button></div>
-    <button id="reset">Start over</button>
+    <div id="modes"><button id="play" class="main">Play</button><button id="rush">60s Rush</button></div>
+    <button id="reset" class="quiet">Start over</button>
   </section>
 
-  <section id="result">
-    <p id="score"></p>
+  <section id="result" class="sheet">
+    <h2 id="score"></h2>
     <p id="best"></p>
-    <button id="again">Again</button>
-    <button id="done">Back to my map</button>
+    <button id="again" class="main">Again</button>
+    <button id="done" class="quiet">Back to my map</button>
   </section>
 
-  <section id="flags" aria-label="Which flag belongs to the highlighted country?"></section>
+  <section id="flags" class="sheet" aria-label="Which flag belongs to the highlighted country?"></section>
 </main>
 <script type="module" src="/src/main.ts"></script>
 </body>

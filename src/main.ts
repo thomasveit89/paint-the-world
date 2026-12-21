@@ -1,4 +1,4 @@
-import '@fontsource-variable/grandstander'
+import '@fontsource-variable/nunito'
 import './style.css'
 import { countries, byCode, flagUrl, loadFlag, type Country } from './data'
 import { painted, board, rush, startRush, endRush, best, saveBest, famous, save, nextCountry, options, missed, clearRetries } from './quiz'
@@ -84,7 +84,7 @@ function answer(choice: Country, button: HTMLElement) {
     missed(c)
     sound('wrong')
     if (rush) { deadline -= PENALTY; hurt() }
-    say(c.name)
+    say(`This is ${/^(United|Netherlands|Philippines|Bahamas|Maldives|Comoros|Seychelles|Gambia|Central|DR|Congo|Dominican|Marshall|Solomon)/.test(c.name) ? 'the ' : ''}${c.name}`)
     return after(rush ? 800 : 1900, ask)
   }
   board.add(c.code); tally()

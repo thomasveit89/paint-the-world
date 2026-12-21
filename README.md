@@ -23,4 +23,4 @@ Plain TypeScript and canvas, built with Vite. Every push to `main` is published 
 - Map shapes: [Natural Earth](https://www.naturalearthdata.com/) via [world-atlas](https://github.com/topojson/world-atlas)
 - Flags: [flag-icons](https://github.com/lipis/flag-icons) (MIT)
 - Country data: [world-countries](https://github.com/mledoze/countries) (ODbL)
-- Typeface: [Grandstander](https://github.com/tyrusc/grandstander) (OFL)
+- Typeface: [Nunito](https://github.com/googlefonts/nunito) (OFL)
