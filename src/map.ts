@@ -23,7 +23,7 @@ const ready = new Map<string, HTMLCanvasElement>()
 export async function prepare(code: string) {
   if (ready.has(code)) return
   const img = await loadFlag(code)
-  if (!img.naturalWidth) return
+  if (!img || ready.has(code)) return
   const c = document.createElement('canvas')
   c.width = 400; c.height = 300
   const x = c.getContext('2d')!

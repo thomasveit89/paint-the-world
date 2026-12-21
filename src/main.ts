@@ -59,18 +59,26 @@ function ask() {
   if (!current) return rush ? timeUp() : home()
   say('')
   flags.classList.remove('answered')
-  flags.replaceChildren(...options(current).map((c, i) => {
-    const b = document.createElement('button'), img = new Image()
+  const asked = current, since = performance.now(), choices = options(current)
+  flags.replaceChildren(...choices.map((c, i) => {
+    const b = document.createElement('button')
     b.className = 'flag'; b.dataset.code = c.code
     b.setAttribute('aria-label', `Flag ${i + 1}`)
-    img.src = flagUrl(c.code); img.alt = ''
-    b.append(img)
     b.onclick = () => answer(c, b)
-    void loadFlag(c.code)
+    b.disabled = true // no guessing at a flag that isn't there yet
+    void loadFlag(c.code).then(img => { if (img && b.isConnected) { b.append(img); b.disabled = false } })
     return b
   }))
   map.setTarget(current)
   map.focus(current, stage.getBoundingClientRect())
+  void Promise.all(choices.map(c => loadFlag(c.code))).then(loaded => {
+    if (current !== asked || !playing() || flags.classList.contains('answered') || loaded.every(Boolean)) return
+    say('Can’t load the flags. Trying again…')
+    after(1500, () => {
+      if (clock) deadline += performance.now() - since // the wait doesn't cost rush time
+      ask()
+    })
+  })
 }
 
 function answer(choice: Country, button: HTMLElement) {
@@ -172,7 +180,7 @@ function warmFlags() {
 $('#rush').onclick = $('#again').onclick = playRush
 $('#done').onclick = home
 
-play.onclick = () => { document.body.dataset.screen = 'play'; ask() }
+play.onclick = () => { warmFlags(); document.body.dataset.screen = 'play'; ask() }
 $('#quit').onclick = home
 reset.onclick = () => {
   if (!reset.classList.contains('sure')) return sure(true)

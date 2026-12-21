@@ -88,7 +88,7 @@ const countries = playable.map(c => {
   // trim the outer 4 units and lay white underneath.
   if (!svg.includes('viewBox="0 0 640 480"')) throw new Error('unexpected viewBox: ' + code)
   svg = svg.replace('viewBox="0 0 640 480"', 'viewBox="4 3 632 474"').replace(/(<svg[^>]*>)/, '$1<path fill="#fff" d="M0 0h640v480H0z"/>')
-  writeFileSync(`public/flags/${lc}.svg`, svg)
+  writeFileSync(`public/flags/${lc === 'ad' ? 'and' : lc}.svg`, svg) // see flagUrl in src/data.ts
   const region = c.region === 'Americas' ? (c.subregion === 'South America' ? 'South America' : 'North America') : c.region
   return { code: lc, name: labels[c.name.common] ?? c.name.common, region, area: c.area, at: c.latlng, shapes: shapes(polys.get(code)) }
 }).sort((a, b) => a.name.localeCompare(b.name))
