@@ -84,6 +84,10 @@ const countries = playable.map(c => {
   let svg = readFileSync(`node_modules/flag-icons/flags/4x3/${lc}.svg`, 'utf8')
   // Canvas needs an explicit size on SVG images.
   svg = svg.replace(/<svg([^>]*)>/, (_, a) => `<svg${a.replace(/\s(width|height)="[^"]*"/g, '')} width="640" height="480">`)
+  // Some flags stop a hair short of their own edge or have see-through seams:
+  // trim the outer 4 units and lay white underneath.
+  if (!svg.includes('viewBox="0 0 640 480"')) throw new Error('unexpected viewBox: ' + code)
+  svg = svg.replace('viewBox="0 0 640 480"', 'viewBox="4 3 632 474"').replace(/(<svg[^>]*>)/, '$1<path fill="#fff" d="M0 0h640v480H0z"/>')
   writeFileSync(`public/flags/${lc}.svg`, svg)
   const region = c.region === 'Americas' ? (c.subregion === 'South America' ? 'South America' : 'North America') : c.region
   return { code: lc, name: labels[c.name.common] ?? c.name.common, region, area: c.area, at: c.latlng, shapes: shapes(polys.get(code)) }
